@@ -3,23 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CleanCV — TXT to ATS PDF Converter</title>
+  <title>CleanCV — TXT, PDF & DOCX to ATS PDF Converter</title>
+  <!-- Library Client-Side untuk Ekstraksi PDF & Word (.docx) tanpa Server/API Key -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #eef2f6;
       --surface: #ffffff;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
+      --border: #94a3b8;
+      --border-strong: #475569;
+      --border-ink: #0f172a;
       --text: #0f172a;
-      --muted: #64748b;
+      --muted: #334155;
       --primary: #0f172a;
       --primary-hover: #1e293b;
-      --accent: #2563eb;
+      --accent: #1d4ed8;
+      --cv-accent: #000000;
+      --cv-font-size: 9.8pt;
+      --cv-line-height: 1.38;
+      --cv-margin-v: 14mm;
+      --cv-margin-h: 16mm;
+      --cv-section-gap: 12px;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -32,7 +40,7 @@
     /* Top Navigation Bar */
     .topbar {
       background: var(--surface);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 2px solid var(--border-ink);
       padding: 10px 20px;
       display: flex;
       flex-wrap: wrap;
@@ -47,13 +55,13 @@
     .brand {
       display: flex;
       align-items: baseline;
-      gap: 8px;
+      gap: 10px;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 17px;
-      font-weight: 700;
+      font-size: 18px;
+      font-weight: 800;
       letter-spacing: -0.3px;
       color: var(--text);
     }
@@ -61,7 +69,9 @@
     .brand span {
       font-size: 12px;
       color: var(--muted);
-      font-weight: 500;
+      font-weight: 600;
+      border-left: 1.5px solid var(--border-strong);
+      padding-left: 10px;
     }
 
     .controls {
@@ -72,24 +82,23 @@
     }
 
     .btn, .file-label {
-      height: 34px;
-      padding: 0 12px;
-      border-radius: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 4px;
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid var(--border-strong);
+      border: 1.5px solid var(--border-ink);
       background: var(--surface);
       color: var(--text);
-      transition: all 0.15s ease;
+      transition: background 0.12s ease, color 0.12s ease;
     }
 
     .btn:hover, .file-label:hover {
-      background: #f1f5f9;
-      border-color: #94a3b8;
+      background: #e2e8f0;
     }
 
     .btn-primary {
@@ -100,119 +109,293 @@
 
     .btn-primary:hover {
       background: var(--primary-hover);
-      border-color: var(--primary-hover);
     }
 
-    .file-input {
-      display: none;
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
     }
 
-    .select-ctrl {
-      height: 34px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      cursor: pointer;
+    .btn-accent:hover {
+      background: #1e40af;
     }
+
+    .file-input { display: none; }
 
     /* Main Workspace */
     .workspace {
       display: grid;
-      grid-template-columns: 400px 1fr;
+      grid-template-columns: 430px 1fr;
       gap: 20px;
       padding: 20px;
-      max-width: 1480px;
+      max-width: 1540px;
       margin: 0 auto;
     }
 
-    @media (max-width: 1024px) {
-      .workspace {
-        grid-template-columns: 1fr;
-      }
-      .editor-panel {
-        height: 420px !important;
-        position: static !important;
-      }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .editor-panel { height: auto !important; position: static !important; }
+      textarea#txtInput { min-height: 300px; }
     }
 
-    /* Left Editor Panel */
+    /* Left Panel with Tabs */
     .editor-panel {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1.5px solid var(--border-ink);
+      border-radius: 6px;
       padding: 16px;
       display: flex;
       flex-direction: column;
-      height: calc(100vh - 96px);
+      height: calc(100vh - 98px);
       position: sticky;
       top: 76px;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.08);
     }
 
-    .editor-header {
+    .tabs {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
+      border-bottom: 1.5px solid var(--border-ink);
+      margin-bottom: 12px;
+      gap: 4px;
     }
 
-    .editor-header label {
+    .tab-btn {
+      flex: 1;
+      padding: 9px 10px;
+      border: 1.5px solid transparent;
+      border-bottom: none;
+      background: transparent;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 4px 4px 0 0;
+      margin-bottom: -1.5px;
+      transition: all 0.12s;
+    }
+
+    .tab-btn:hover {
       color: var(--text);
+      background: #f1f5f9;
     }
 
-    .editor-actions {
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--surface);
+      border-color: var(--border-ink);
+      border-bottom: 2px solid var(--surface);
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .tab-content.active {
       display: flex;
-      gap: 6px;
     }
 
-    .btn-xs {
-      height: 26px;
-      padding: 0 8px;
-      font-size: 12px;
-      border-radius: 5px;
-    }
-
-    /* Dropzone hint */
+    /* Upload Box with Explicit Choose File Button */
     .dropzone {
       border: 1.5px dashed var(--border-strong);
-      border-radius: 8px;
-      padding: 8px 12px;
+      border-radius: 5px;
+      padding: 12px;
       margin-bottom: 10px;
-      font-size: 12px;
-      color: var(--muted);
-      text-align: center;
       background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
       transition: border-color 0.15s, background 0.15s;
     }
 
     .dropzone.dragover {
       border-color: var(--accent);
       background: #eff6ff;
-      color: var(--accent);
+    }
+
+    .dropzone-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .choose-file-btn {
+      height: 34px;
+      padding: 0 16px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-ink);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s;
+    }
+
+    .choose-file-btn:hover {
+      background: #1e40af;
+    }
+
+    .editor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .editor-header label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text);
+    }
+
+    .editor-actions { display: flex; gap: 6px; }
+
+    .btn-xs {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 4px;
+    }
+
+    .status-bar {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #f8fafc;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+    }
+
+    .status-bar.ok {
+      color: #065f46;
+      background: #ecfdf5;
+      border-color: #059669;
+      font-weight: 600;
+    }
+    .status-bar.warn {
+      color: #92400e;
+      background: #fffbeb;
+      border-color: #d97706;
+      font-weight: 600;
+    }
+    .status-bar.err {
+      color: #991b1b;
+      background: #fef2f2;
+      border-color: #dc2626;
+      font-weight: 600;
     }
 
     textarea#txtInput {
       flex: 1;
       width: 100%;
       resize: none;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.5;
-      color: #1e293b;
+      color: #0f172a;
       outline: none;
-      transition: border-color 0.15s;
+      transition: border-color 0.12s;
     }
 
     textarea#txtInput:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
     }
+
+    /* Customization Controls */
+    .cust-group {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    .cust-group:last-child { border-bottom: none; }
+
+    .cust-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text);
+      margin: 0 0 10px 0;
+    }
+
+    .cust-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      font-size: 13px;
+    }
+
+    .cust-row label { color: var(--text); font-weight: 600; }
+
+    .select-ctrl {
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-ink);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .val-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 3px;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .color-swatches {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-ink);
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    .swatch:hover { transform: scale(1.08); }
+    .swatch.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d4ed8; }
 
     /* Right Preview Panel */
     .preview-panel {
@@ -227,82 +410,74 @@
       width: 210mm;
       min-height: 297mm;
       background: #ffffff;
-      padding: 14mm 16mm;
-      border: 1px solid var(--border);
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-      color: #111827;
+      padding: var(--cv-margin-v) var(--cv-margin-h);
+      border: 1.5px solid var(--border-ink);
+      box-shadow: 6px 6px 0 rgba(15, 23, 42, 0.08);
+      color: #000000;
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 9.8pt;
-      line-height: 1.38;
+      font-size: var(--cv-font-size);
+      line-height: var(--cv-line-height);
     }
 
-    .cv-page.font-calibri {
-      font-family: Calibri, "Segoe UI", Arial, sans-serif;
-    }
+    .cv-page.font-calibri { font-family: Calibri, "Segoe UI", Arial, sans-serif; }
+    .cv-page.font-times { font-family: "Times New Roman", Times, Georgia, serif; }
+    .cv-page.font-georgia { font-family: Georgia, "Times New Roman", serif; }
 
-    .cv-page.font-times {
-      font-family: "Times New Roman", Times, Georgia, serif;
-    }
-
-    /* ATS CV Typography */
+    /* ATS CV Typography - Crisp & High Contrast */
     .cv-header {
       text-align: center;
       margin-bottom: 12px;
-      border-bottom: 1.5px solid #111827;
+      border-bottom: 2px solid var(--cv-accent);
       padding-bottom: 8px;
+    }
+
+    .cv-page.align-left .cv-header {
+      text-align: left;
     }
 
     .cv-name {
       font-size: 18pt;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.6px;
       margin: 0 0 2px 0;
-      color: #000;
+      color: var(--cv-accent);
       text-transform: uppercase;
     }
 
     .cv-headline {
-      font-size: 10.5pt;
-      font-weight: 600;
-      color: #1f2937;
+      font-size: 10.4pt;
+      font-weight: 700;
+      color: #111827;
       margin: 0 0 4px 0;
     }
 
     .cv-contact {
-      font-size: 9pt;
-      color: #374151;
+      font-size: 8.9pt;
+      color: #1f2937;
       margin: 1px 0;
     }
 
-    .cv-section {
-      margin-top: 11px;
-    }
+    .cv-section { margin-top: var(--cv-section-gap); }
 
     .cv-section-title {
       font-size: 10.2pt;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      border-bottom: 1px solid #111827;
+      border-bottom: 1.5px solid var(--cv-accent);
       padding-bottom: 2px;
       margin: 0 0 6px 0;
-      color: #000;
+      color: var(--cv-accent);
     }
 
-    .cv-paragraph {
-      margin: 0 0 6px 0;
-      text-align: justify;
-    }
+    .cv-paragraph { margin: 0 0 5px 0; text-align: justify; }
 
-    .cv-entry {
-      margin-bottom: 8px;
-      page-break-inside: avoid;
-    }
+    .cv-entry { margin-bottom: 7px; page-break-inside: avoid; }
 
     .cv-entry-role {
       font-weight: 700;
       font-size: 10pt;
-      color: #000;
+      color: #000000;
       margin: 0;
     }
 
@@ -311,37 +486,18 @@
       justify-content: space-between;
       align-items: baseline;
       font-size: 9.2pt;
-      color: #1f2937;
+      color: #111827;
       margin: 1px 0 3px 0;
       gap: 12px;
     }
 
-    .cv-entry-meta .org {
-      font-weight: 600;
-    }
+    .cv-entry-meta .org { font-weight: 600; }
+    .cv-entry-meta .date { white-space: nowrap; font-weight: 700; color: #000000; }
 
-    .cv-entry-meta .date {
-      white-space: nowrap;
-      font-weight: 600;
-      color: #111827;
-    }
+    ul.cv-list { margin: 2px 0 4px 0; padding-left: 16px; }
+    ul.cv-list li { margin-bottom: 2.5px; text-align: justify; }
+    .skill-label { font-weight: 700; color: #000000; }
 
-    ul.cv-list {
-      margin: 2px 0 4px 0;
-      padding-left: 16px;
-    }
-
-    ul.cv-list li {
-      margin-bottom: 2.5px;
-      text-align: justify;
-    }
-
-    .skill-label {
-      font-weight: 700;
-      color: #000;
-    }
-
-    /* Empty state */
     .empty-state {
       color: var(--muted);
       text-align: center;
@@ -351,21 +507,10 @@
 
     /* Print / Save as PDF */
     @media print {
-      body {
-        background: #fff;
-      }
-      .topbar, .editor-panel {
-        display: none !important;
-      }
-      .workspace {
-        display: block;
-        padding: 0;
-        margin: 0;
-      }
-      .preview-panel {
-        padding: 0;
-        overflow: visible;
-      }
+      body { background: #fff; }
+      .topbar, .editor-panel { display: none !important; }
+      .workspace { display: block; padding: 0; margin: 0; }
+      .preview-panel { padding: 0; overflow: visible; }
       .cv-page {
         width: 100%;
         min-height: auto;
@@ -374,10 +519,7 @@
         padding: 0;
         margin: 0;
       }
-      @page {
-        size: A4;
-        margin: 12mm 14mm;
-      }
+      @page { size: A4; margin: 12mm 14mm; }
     }
   </style>
 </head>
@@ -386,44 +528,117 @@
   <header class="topbar">
     <div class="brand">
       <h1>CleanCV</h1>
-      <span>TXT → ATS PDF</span>
+      <span>TXT / PDF / DOCX → ATS PDF</span>
     </div>
 
     <div class="controls">
-      <label class="file-label" for="fileUpload">Upload .TXT</label>
-      <input id="fileUpload" class="file-input" type="file" accept=".txt,text/plain" />
-
-      <select id="fontSelect" class="select-ctrl" aria-label="Pilih Font">
-        <option value="">Arial (ATS)</option>
-        <option value="font-calibri">Calibri</option>
-        <option value="font-times">Times New Roman</option>
-      </select>
-
-      <select id="sizeSelect" class="select-ctrl" aria-label="Ukuran Huruf">
-        <option value="9pt">9 pt (Padat)</option>
-        <option value="9.8pt" selected>9.8 pt (Ideal)</option>
-        <option value="10.5pt">10.5 pt (Lega)</option>
-      </select>
-
+      <label class="file-label" for="fileUpload" title="Pilih file .txt, .pdf, atau .docx">
+        Choose File
+      </label>
+      <input id="fileUpload" class="file-input" type="file" accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+      <button class="btn" id="btnDownloadTxt" type="button" title="Simpan hasil konversi sebagai .txt">Unduh .TXT</button>
       <button class="btn btn-primary" id="btnPrint" type="button">Cetak / Simpan PDF</button>
     </div>
   </header>
 
   <main class="workspace">
     <section class="editor-panel">
-      <div class="editor-header">
-        <label for="txtInput">Editor Teks CV</label>
-        <div class="editor-actions">
-          <button class="btn btn-xs" id="btnSample" type="button">Contoh</button>
-          <button class="btn btn-xs" id="btnClear" type="button">Kosongkan</button>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-editor" type="button">Editor &amp; Upload</button>
+        <button class="tab-btn" data-tab="tab-style" type="button">Kustomisasi</button>
+      </div>
+
+      <!-- Tab 1: Editor -->
+      <div id="tab-editor" class="tab-content active">
+        <div id="dropzone" class="dropzone">
+          <label class="choose-file-btn" for="fileUpload">Choose File (TXT / PDF / DOCX)</label>
+          <p class="dropzone-hint">Atau tarik &amp; lepas file ke kotak ini, lalu teks akan otomatis dirapikan ke format ATS.</p>
+        </div>
+
+        <div id="statusBar" class="status-bar">
+          <span>Siap digunakan — 100% diproses di browser.</span>
+        </div>
+
+        <div class="editor-header">
+          <label for="txtInput">Teks CV Terstruktur</label>
+          <div class="editor-actions">
+            <button class="btn btn-xs" id="btnAutoFormat" type="button" title="Rapikan teks hasil upload PDF/Word ke format CleanCV">Auto-Format ATS</button>
+            <button class="btn btn-xs" id="btnSample" type="button">Contoh</button>
+            <button class="btn btn-xs" id="btnClear" type="button">Kosongkan</button>
+          </div>
+        </div>
+
+        <textarea id="txtInput" spellcheck="false" placeholder="Klik 'Choose File' di atas atau tempel teks CV Anda di sini..."></textarea>
+      </div>
+
+      <!-- Tab 2: Kustomisasi -->
+      <div id="tab-style" class="tab-content">
+        <div class="cust-group">
+          <div class="cust-title">Tipografi</div>
+          <div class="cust-row">
+            <label for="fontSelect">Jenis Huruf</label>
+            <select id="fontSelect" class="select-ctrl">
+              <option value="">Arial (ATS Standar)</option>
+              <option value="font-calibri">Calibri / Segoe UI</option>
+              <option value="font-times">Times New Roman</option>
+              <option value="font-georgia">Georgia</option>
+            </select>
+          </div>
+          <div class="cust-row">
+            <label for="sizeRange">Ukuran Huruf</label>
+            <input id="sizeRange" type="range" min="8.5" max="11.5" step="0.1" value="9.8" />
+            <span id="sizeVal" class="val-badge">9.8pt</span>
+          </div>
+          <div class="cust-row">
+            <label for="lhRange">Spasi Baris</label>
+            <input id="lhRange" type="range" min="1.15" max="1.65" step="0.02" value="1.38" />
+            <span id="lhVal" class="val-badge">1.38</span>
+          </div>
+        </div>
+
+        <div class="cust-group">
+          <div class="cust-title">Tata Letak &amp; Margin</div>
+          <div class="cust-row">
+            <label for="headerAlign">Posisi Header</label>
+            <select id="headerAlign" class="select-ctrl">
+              <option value="center">Tengah (Center)</option>
+              <option value="left">Rata Kiri (Left)</option>
+            </select>
+          </div>
+          <div class="cust-row">
+            <label for="marginVRange">Margin Atas/Bawah</label>
+            <input id="marginVRange" type="range" min="8" max="22" step="1" value="14" />
+            <span id="marginVVal" class="val-badge">14mm</span>
+          </div>
+          <div class="cust-row">
+            <label for="marginHRange">Margin Kiri/Kanan</label>
+            <input id="marginHRange" type="range" min="10" max="24" step="1" value="16" />
+            <span id="marginHVal" class="val-badge">16mm</span>
+          </div>
+          <div class="cust-row">
+            <label for="gapRange">Jarak Antar Bagian</label>
+            <input id="gapRange" type="range" min="6" max="20" step="1" value="12" />
+            <span id="gapVal" class="val-badge">12px</span>
+          </div>
+        </div>
+
+        <div class="cust-group">
+          <div class="cust-title">Warna Aksen (ATS-Safe)</div>
+          <div class="cust-row">
+            <label>Judul &amp; Garis Pemisah</label>
+            <div class="color-swatches">
+              <button class="swatch active" type="button" data-color="#000000" style="background:#000000" title="Hitam Tegas"></button>
+              <button class="swatch" type="button" data-color="#1e3a8a" style="background:#1e3a8a" title="Navy Profesional"></button>
+              <button class="swatch" type="button" data-color="#0f766e" style="background:#0f766e" title="Teal Gelap"></button>
+              <button class="swatch" type="button" data-color="#334155" style="background:#334155" title="Slate Abu-abu"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cust-group">
+          <button class="btn" id="btnResetStyle" type="button" style="width:100%; justify-content:center;">Reset Kustomisasi ke Default</button>
         </div>
       </div>
-
-      <div id="dropzone" class="dropzone">
-        Tarik &amp; lepas file <code>.txt</code> ke sini, atau tempel teks langsung di bawah.
-      </div>
-
-      <textarea id="txtInput" spellcheck="false" placeholder="Tempel teks CV Anda di sini..."></textarea>
     </section>
 
     <section class="preview-panel">
@@ -432,15 +647,30 @@
   </main>
 
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
     const txtInput = document.getElementById('txtInput');
     const cvPreview = document.getElementById('cvPreview');
     const fileUpload = document.getElementById('fileUpload');
     const dropzone = document.getElementById('dropzone');
-    const fontSelect = document.getElementById('fontSelect');
-    const sizeSelect = document.getElementById('sizeSelect');
+    const statusBar = document.getElementById('statusBar');
+
     const btnPrint = document.getElementById('btnPrint');
+    const btnDownloadTxt = document.getElementById('btnDownloadTxt');
+    const btnAutoFormat = document.getElementById('btnAutoFormat');
     const btnSample = document.getElementById('btnSample');
     const btnClear = document.getElementById('btnClear');
+    const btnResetStyle = document.getElementById('btnResetStyle');
+
+    const fontSelect = document.getElementById('fontSelect');
+    const headerAlign = document.getElementById('headerAlign');
+    const sizeRange = document.getElementById('sizeRange');
+    const lhRange = document.getElementById('lhRange');
+    const marginVRange = document.getElementById('marginVRange');
+    const marginHRange = document.getElementById('marginHRange');
+    const gapRange = document.getElementById('gapRange');
 
     const SAMPLE_CV = `BUDI SANTOSO
 Research & Development Specialist | Quality Control & Data Analysis
@@ -493,6 +723,25 @@ SERTIFIKASI
 - Good Manufacturing Practices (GMP) & HACCP — Lembaga Sertifikasi Nasional (2025)
 - Sistem Manajemen Mutu Laboratorium (ISO/IEC 17025) — Lembaga Pelatihan Terakreditasi (2024)`;
 
+    const KNOWN_HEADINGS = [
+      'PROFIL', 'PROFIL PROFESIONAL', 'RINGKASAN', 'RINGKASAN PROFESIONAL', 'TENTANG SAYA',
+      'SUMMARY', 'PROFESSIONAL SUMMARY', 'PROFILE', 'OBJECTIVE', 'CAREER OBJECTIVE',
+      'PENGALAMAN', 'PENGALAMAN KERJA', 'PENGALAMAN KERJA & RISET', 'PENGALAMAN ORGANISASI',
+      'EXPERIENCE', 'WORK EXPERIENCE', 'PROFESSIONAL EXPERIENCE', 'EMPLOYMENT HISTORY',
+      'PENDIDIKAN', 'RIWAYAT PENDIDIKAN', 'EDUCATION', 'ACADEMIC BACKGROUND',
+      'KEAHLIAN', 'KEAHLIAN TEKNIS', 'KEAHLIAN INTI', 'KEAHLIAN & KOMPETENSI', 'SKILLS',
+      'TECHNICAL SKILLS', 'CORE COMPETENCIES', 'COMPETENCIES',
+      'SERTIFIKASI', 'SERTIFIKAT', 'LISENSI & SERTIFIKASI', 'CERTIFICATIONS', 'CERTIFICATES', 'LICENSES',
+      'PUBLIKASI', 'PROYEK', 'PRESTASI', 'PENGHARGAAN', 'ORGANISASI', 'KEPEMIMPINAN', 'PELATIHAN',
+      'PUBLICATIONS', 'PROJECTS', 'ACHIEVEMENTS', 'AWARDS', 'HONORS', 'LEADERSHIP', 'TRAINING',
+      'BAHASA', 'LANGUAGES', 'REFERENCES', 'REFERENSI'
+    ];
+
+    function setStatus(msg, type = '') {
+      statusBar.className = 'status-bar ' + type;
+      statusBar.innerHTML = `<span>${msg}</span>`;
+    }
+
     function escapeHtml(str) {
       return str
         .replace(/&/g, "&amp;")
@@ -513,9 +762,41 @@ SERTIFIKASI
       return escapeHtml(text);
     }
 
+    function normalizeToCleanCV(rawText) {
+      const RULE = '------------------------------------------------------------';
+      const lines = rawText.replace(/\r\n/g, '\n').split('\n').map(l => l.trim());
+      const out = [];
+      let foundFirstSection = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line) {
+          if (out.length > 0 && out[out.length - 1] !== '') out.push('');
+          continue;
+        }
+        if (isRuleLine(line)) continue;
+
+        const cleanUpper = line.replace(/[:\-–—_]/g, '').trim().toUpperCase();
+        const isHeading = KNOWN_HEADINGS.includes(cleanUpper) ||
+          (line === line.toUpperCase() && line.length >= 4 && line.length <= 45 && /^[A-Z\s&\/(),]+$/.test(line));
+
+        if (isHeading && (i > 0 || foundFirstSection)) {
+          if (out.length > 0 && out[out.length - 1] !== '') out.push('');
+          out.push(RULE);
+          out.push(line.toUpperCase().replace(/:$/, ''));
+          out.push(RULE);
+          foundFirstSection = true;
+        } else {
+          const normalizedBullet = line.replace(/^[•●▪■◦‣⁃–*]\s+/, '- ');
+          out.push(normalizedBullet);
+        }
+      }
+      return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
     function parseAndRender(rawText) {
       if (!rawText.trim()) {
-        cvPreview.innerHTML = `<div class="empty-state">Belum ada teks. Unggah file <code>.txt</code> atau klik tombol <strong>Contoh</strong> di panel kiri.</div>`;
+        cvPreview.innerHTML = `<div class="empty-state">Belum ada teks. Klik <strong>Choose File</strong> untuk mengunggah file <strong>.txt</strong>, <strong>.pdf</strong>, atau <strong>.docx</strong>.</div>`;
         return;
       }
 
@@ -526,9 +807,7 @@ SERTIFIKASI
 
       let i = 0;
       while (i < lines.length && !isRuleLine(lines[i])) {
-        if (lines[i].trim() !== '') {
-          headerLines.push(lines[i].trim());
-        }
+        if (lines[i].trim() !== '') headerLines.push(lines[i].trim());
         i++;
       }
 
@@ -545,9 +824,7 @@ SERTIFIKASI
           i++;
           continue;
         }
-        if (currentSection) {
-          currentSection.lines.push(lines[i]);
-        }
+        if (currentSection) currentSection.lines.push(lines[i]);
         i++;
       }
 
@@ -555,9 +832,7 @@ SERTIFIKASI
       if (headerLines.length > 0) {
         html += '<div class="cv-header">';
         html += `<h1 class="cv-name">${escapeHtml(headerLines[0])}</h1>`;
-        if (headerLines[1]) {
-          html += `<p class="cv-headline">${escapeHtml(headerLines[1])}</p>`;
-        }
+        if (headerLines[1]) html += `<p class="cv-headline">${escapeHtml(headerLines[1])}</p>`;
         for (let h = 2; h < headerLines.length; h++) {
           html += `<p class="cv-contact">${escapeHtml(headerLines[h])}</p>`;
         }
@@ -576,46 +851,26 @@ SERTIFIKASI
           const trimmed = secLines[j].trim();
 
           if (!trimmed) {
-            if (inList) {
-              html += '</ul>';
-              inList = false;
-            }
-            if (pendingRole) {
-              html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`;
-              pendingRole = null;
-            }
+            if (inList) { html += '</ul>'; inList = false; }
+            if (pendingRole) { html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`; pendingRole = null; }
             continue;
           }
 
           if (/^[-•*]\s+/.test(trimmed)) {
-            if (pendingRole) {
-              html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`;
-              pendingRole = null;
-            }
-            if (!inList) {
-              html += '<ul class="cv-list">';
-              inList = true;
-            }
-            const bulletContent = trimmed.replace(/^[-•*]\s+/, '');
-            html += `<li>${formatBulletText(bulletContent)}</li>`;
+            if (pendingRole) { html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`; pendingRole = null; }
+            if (!inList) { html += '<ul class="cv-list">'; inList = true; }
+            html += `<li>${formatBulletText(trimmed.replace(/^[-•*]\s+/, ''))}</li>`;
             continue;
           }
 
-          if (inList) {
-            html += '</ul>';
-            inList = false;
-          }
+          if (inList) { html += '</ul>'; inList = false; }
 
           if (trimmed.includes('|')) {
             const parts = trimmed.split('|').map(p => p.trim()).filter(Boolean);
             const left = parts.slice(0, -1).join(' | ');
             const right = parts[parts.length - 1];
-
             html += '<div class="cv-entry">';
-            if (pendingRole) {
-              html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`;
-              pendingRole = null;
-            }
+            if (pendingRole) { html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`; pendingRole = null; }
             html += `<div class="cv-entry-meta"><span class="org">${escapeHtml(left)}</span><span class="date">${escapeHtml(right)}</span></div>`;
             html += '</div>';
             continue;
@@ -627,10 +882,7 @@ SERTIFIKASI
             continue;
           }
 
-          if (pendingRole) {
-            html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`;
-            pendingRole = null;
-          }
+          if (pendingRole) { html += `<p class="cv-entry-role">${escapeHtml(pendingRole)}</p>`; pendingRole = null; }
           html += `<p class="cv-paragraph">${escapeHtml(trimmed)}</p>`;
         }
 
@@ -642,42 +894,154 @@ SERTIFIKASI
       cvPreview.innerHTML = html;
     }
 
-    function loadFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        txtInput.value = evt.target.result;
-        parseAndRender(txtInput.value);
-      };
-      reader.readAsText(file, 'UTF-8');
+    async function extractTextFromPDF(file) {
+      if (!window.pdfjsLib) throw new Error('Library PDF.js gagal dimuat (cek koneksi internet).');
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        let lastY = null;
+        let line = '';
+        for (const item of content.items) {
+          const y = Math.round(item.transform[5]);
+          if (lastY !== null && Math.abs(y - lastY) > 4) {
+            fullText += line.trim() + '\n';
+            line = '';
+          }
+          line += item.str + ' ';
+          lastY = y;
+        }
+        if (line.trim()) fullText += line.trim() + '\n';
+        fullText += '\n';
+      }
+      return fullText;
     }
 
-    // Events
+    async function extractTextFromDOCX(file) {
+      if (!window.mammoth) throw new Error('Library Mammoth.js gagal dimuat (cek koneksi internet).');
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      return result.value;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      setStatus(`Membaca ${file.name}...`, 'warn');
+
+      try {
+        let extracted = '';
+        if (ext === 'txt') {
+          extracted = await file.text();
+          txtInput.value = extracted;
+          setStatus(`Berhasil memuat ${file.name} (.TXT).`, 'ok');
+        } else if (ext === 'pdf') {
+          extracted = await extractTextFromPDF(file);
+          txtInput.value = normalizeToCleanCV(extracted);
+          setStatus(`Berhasil mengekstrak ${file.name} (.PDF) → Auto-Format ATS.`, 'ok');
+        } else if (ext === 'docx') {
+          extracted = await extractTextFromDOCX(file);
+          txtInput.value = normalizeToCleanCV(extracted);
+          setStatus(`Berhasil mengekstrak ${file.name} (.DOCX) → Auto-Format ATS.`, 'ok');
+        } else {
+          setStatus('Format tidak didukung. Gunakan .txt, .pdf, atau .docx.', 'err');
+          return;
+        }
+        parseAndRender(txtInput.value);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Gagal membaca file: ${err.message}`, 'err');
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Customization Events
+    function applyStyles() {
+      const root = document.documentElement.style;
+      root.setProperty('--cv-font-size', sizeRange.value + 'pt');
+      root.setProperty('--cv-line-height', lhRange.value);
+      root.setProperty('--cv-margin-v', marginVRange.value + 'mm');
+      root.setProperty('--cv-margin-h', marginHRange.value + 'mm');
+      root.setProperty('--cv-section-gap', gapRange.value + 'px');
+
+      document.getElementById('sizeVal').textContent = sizeRange.value + 'pt';
+      document.getElementById('lhVal').textContent = lhRange.value;
+      document.getElementById('marginVVal').textContent = marginVRange.value + 'mm';
+      document.getElementById('marginHVal').textContent = marginHRange.value + 'mm';
+      document.getElementById('gapVal').textContent = gapRange.value + 'px';
+
+      const classes = ['cv-page'];
+      if (fontSelect.value) classes.push(fontSelect.value);
+      if (headerAlign.value === 'left') classes.push('align-left');
+      cvPreview.className = classes.join(' ');
+    }
+
+    [fontSelect, headerAlign, sizeRange, lhRange, marginVRange, marginHRange, gapRange]
+      .forEach(el => el.addEventListener('input', applyStyles));
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        document.documentElement.style.setProperty('--cv-accent', sw.dataset.color);
+      });
+    });
+
+    btnResetStyle.addEventListener('click', () => {
+      fontSelect.value = '';
+      headerAlign.value = 'center';
+      sizeRange.value = 9.8;
+      lhRange.value = 1.38;
+      marginVRange.value = 14;
+      marginHRange.value = 16;
+      gapRange.value = 12;
+      document.documentElement.style.setProperty('--cv-accent', '#000000');
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+      document.querySelector('.swatch[data-color="#000000"]').classList.add('active');
+      applyStyles();
+    });
+
     txtInput.addEventListener('input', () => parseAndRender(txtInput.value));
-    fileUpload.addEventListener('change', (e) => loadFile(e.target.files[0]));
-
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
+    fileUpload.addEventListener('change', (e) => {
+      handleFile(e.target.files[0]);
+      e.target.value = '';
     });
 
-    dropzone.addEventListener('dragleave', () => {
-      dropzone.classList.remove('dragover');
-    });
-
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
-      const file = e.dataTransfer.files[0];
-      loadFile(file);
+      handleFile(e.dataTransfer.files[0]);
     });
 
-    fontSelect.addEventListener('change', () => {
-      cvPreview.className = 'cv-page ' + fontSelect.value;
+    btnAutoFormat.addEventListener('click', () => {
+      if (!txtInput.value.trim()) return;
+      txtInput.value = normalizeToCleanCV(txtInput.value);
+      parseAndRender(txtInput.value);
+      setStatus('Teks berhasil dirapikan ke format ATS CleanCV.', 'ok');
     });
 
-    sizeSelect.addEventListener('change', () => {
-      cvPreview.style.fontSize = sizeSelect.value;
+    btnDownloadTxt.addEventListener('click', () => {
+      const blob = new Blob([txtInput.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cleancv-ats.txt';
+      a.click();
+      URL.revokeObjectURL(url);
     });
 
     btnPrint.addEventListener('click', () => window.print());
@@ -685,14 +1049,16 @@ SERTIFIKASI
     btnSample.addEventListener('click', () => {
       txtInput.value = SAMPLE_CV;
       parseAndRender(SAMPLE_CV);
+      setStatus('Contoh CV anonim dimuat.', 'ok');
     });
 
     btnClear.addEventListener('click', () => {
       txtInput.value = '';
       parseAndRender('');
+      setStatus('Editor dikosongkan.');
     });
 
-    // Init
+    applyStyles();
     txtInput.value = SAMPLE_CV;
     parseAndRender(SAMPLE_CV);
   </script>
